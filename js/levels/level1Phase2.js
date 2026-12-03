@@ -1,0 +1,152 @@
+(function initLevel1Phase2Module(global) {
+  'use strict';
+
+  const SpaceLeak = (global.SpaceLeak = global.SpaceLeak || {});
+
+  /**
+   * Level 1 – Phase 2: Multiple Leaks data definition.
+   * Reuses the Sector A spaceship cabin with three independent damaged pipe/hull leaks.
+   */
+  SpaceLeak.Level1Phase2 = {
+    id: 'level-1-phase-2',
+    levelNumber: 1,
+    phaseNumber: 2,
+    name: 'LEVEL 1 – PHASE 2: MULTIPLE LEAKS',
+    shortName: 'MULTIPLE LEAKS',
+    difficulty: 'Easy',
+    world: {
+      width: 960,
+      height: 540,
+      floorBounds: { x: 48, y: 96, w: 864, h: 396 },
+    },
+    spawn: {
+      x: 148,
+      y: 286,
+      direction: 'right',
+      radius: 19,
+      speed: 205,
+    },
+    intro: {
+      eyebrow: 'LEVEL 1 – PHASE 2: MULTIPLE LEAKS · DIFFICULTY: EASY',
+      title: 'MULTIPLE LEAKS',
+      brief:
+        "Good job, astronaut! You repaired the first hull breach, but the spaceship's monitoring system has detected three additional damaged sections. Find every leak, repair the damaged pipes and restore the spaceship's oxygen stability.",
+      steps: [
+        'Move around the spaceship.',
+        'Locate the three active oxygen leaks.',
+        'Approach a damaged section.',
+        'Use the repair button.',
+        'Complete the repair progress bar.',
+        'Repeat for the remaining leaks.',
+        'Repair all three leaks to complete the mission.',
+      ],
+    },
+    completion: {
+      eyebrow: 'ALL HULL BREACHES SUCCESSFULLY PATCHED!',
+      title: 'MISSION COMPLETED!',
+      brief:
+        "Excellent work, astronaut! You successfully located and repaired all three oxygen leaks. The spaceship's oxygen system is now stable.",
+      statusText: 'Completed',
+      continueLabel: 'Continue to Phase 3',
+    },
+    startBanner: 'MULTIPLE OXYGEN LEAKS DETECTED!',
+    detectMessage: 'WARNING: OXYGEN LEAK NEARBY!',
+    allPatchedMessage: 'ALL HULL BREACHES SUCCESSFULLY PATCHED!',
+    walls: [
+      { id: 'wall-top', x: 0, y: 0, w: 960, h: 96, kind: 'bulkhead' },
+      { id: 'wall-bottom', x: 0, y: 492, w: 960, h: 48, kind: 'bulkhead' },
+      { id: 'wall-left', x: 0, y: 0, w: 48, h: 540, kind: 'bulkhead' },
+      { id: 'wall-right', x: 912, y: 0, w: 48, h: 540, kind: 'bulkhead' },
+      { id: 'control-panel', x: 82, y: 90, w: 156, h: 46, kind: 'console', label: 'SHIP CONTROL PANEL' },
+      { id: 'pipe-manifold', x: 730, y: 90, w: 182, h: 36, kind: 'manifold', label: 'O₂ PIPE MANIFOLD' },
+      { id: 'relay-crate', x: 382, y: 406, w: 96, h: 44, kind: 'equipment', label: 'LIFE SUPPORT' },
+    ],
+    // Extra decorative conduit branch connecting central deck to lower vent leak
+    extraConduits: [
+      { x1: 608, y1: 80, x2: 608, y2: 464 },
+    ],
+    movingObstacles: [],
+    toolStation: {
+      id: 'repair-tool-station',
+      label: 'REPAIR TOOL STATION',
+      x: 238,
+      y: 394,
+      collider: { x: 204, y: 372, w: 68, h: 46, kind: 'station' },
+      interactRadius: 86,
+      collected: false,
+      collectAnim: 0,
+    },
+    leaks: [
+      {
+        id: 'leak-1',
+        number: 1,
+        label: 'UPPER CONDUIT PIPE',
+        type: 'pipe_leak',
+        orientation: 'top',
+        pipeRect: { x: 282, y: 92, w: 84, h: 28 },
+        x: 324,
+        y: 148,
+        emitX: 324,
+        emitY: 118,
+        emitDirX: 0,
+        emitDirY: 1,
+        interactRadius: 88,
+        repairDuration: 2.0,
+        drainRate: 0.45,
+        requiresTool: true,
+      },
+      {
+        id: 'leak-2',
+        number: 2,
+        label: 'STARBOARD HULL BREACH',
+        type: 'hull_breach',
+        orientation: 'right',
+        pipeRect: { x: 874, y: 214, w: 42, h: 112 },
+        x: 848,
+        y: 270,
+        emitX: 874,
+        emitY: 270,
+        emitDirX: -1,
+        emitDirY: 0,
+        interactRadius: 92,
+        repairDuration: 2.0,
+        drainRate: 0.45,
+        requiresTool: true,
+      },
+      {
+        id: 'leak-3',
+        number: 3,
+        label: 'LOWER VENT PIPE',
+        type: 'pipe_leak',
+        orientation: 'bottom',
+        pipeRect: { x: 560, y: 462, w: 96, h: 32 },
+        x: 608,
+        y: 432,
+        emitX: 608,
+        emitY: 464,
+        emitDirX: 0,
+        emitDirY: -1,
+        interactRadius: 88,
+        repairDuration: 2.0,
+        drainRate: 0.45,
+        requiresTool: true,
+      },
+    ],
+    oxygen: {
+      initial: 100,
+      max: 100,
+      warningThreshold: 60,
+      criticalThreshold: 25,
+      trainingSafetyFloor: 15,
+      trainingReserveMode: true,
+      allowFailure: false,
+    },
+    scoring: {
+      toolPickupBonus: 100,
+      leakDiscoveryBonus: 50,
+      leakRepairBase: 300,
+      allRepairedBonus: 400,
+      oxygenMultiplier: 5,
+    },
+  };
+})(window);
