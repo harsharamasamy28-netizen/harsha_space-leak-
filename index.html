@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>G0161: Space Leak — Complete 20-Phase Edition</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071224'/%3E%3Ccircle cx='32' cy='28' r='16' fill='%23eef6ff' stroke='%2300e5ff' stroke-width='3'/%3E%3Crect x='21' y='21' width='22' height='12' rx='6' fill='%2300e5ff'/%3E%3Ccircle cx='49' cy='49' r='7' fill='%23ff8c24'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles/main.css">
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/sprites.js"></script>
+  <script defer src="js/collision.js"></script>
+  <script defer src="js/systems/particles.js"></script>
+  <script defer src="js/systems/oxygen.js"></script>
+  <script defer src="js/systems/repair.js"></script>
+  <script defer src="js/systems/obstacles.js"></script>
+  <script defer src="js/systems/electricalPuzzle.js"></script>
+  <script defer src="js/systems/engineeringPuzzle.js"></script>
+  <script defer src="js/levels/levelHelpers.js"></script>
+  <script defer src="js/levels/level1.js"></script>
+  <script defer src="js/levels/level1Phase2.js"></script>
+  <script defer src="js/levels/level1Phase3.js"></script>
+  <script defer src="js/levels/level1Phase4.js"></script>
+  <script defer src="js/levels/level2Phase5.js"></script>
+  <script defer src="js/levels/level2Phase6.js"></script>
+  <script defer src="js/levels/level2Final.js"></script>
+  <script defer src="js/levels/level3Oxygen.js"></script>
+  <script defer src="js/levels/level4Survival.js"></script>
+  <script defer src="js/levels/level5Rescue.js"></script>
+  <script defer src="js/levels/levelRegistry.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/hud.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/game.js"></script>
+</head>
+<body data-touch-controls="auto" data-screen="menu" data-phase="1">
+  <div class="app-shell">
+    <!-- Top Sci-Fi HUD Bar -->
+    <header class="hud-bar" aria-label="Mission status HUD">
+      <div class="hud-brand">
+        <span class="hud-badge">G0161</span>
+        <span class="hud-title">SPACE LEAK</span>
+        <span class="hud-level-pill" id="hud-level-phase">Level 1 · Phase 1</span>
+      </div>
+
+      <div class="hud-metrics">
+        <!-- Oxygen Monitoring Display -->
+        <div class="hud-card hud-oxygen" id="hud-oxygen-card" data-status="nominal">
+          <div class="hud-card-header">
+            <span class="hud-icon" aria-hidden="true">O₂</span>
+            <span class="hud-label">OXYGEN</span>
+            <span class="hud-value" id="hud-oxygen-value">100%</span>
+          </div>
+          <div class="hud-meter-track" aria-hidden="true">
+            <div class="hud-meter-fill" id="hud-oxygen-bar"></div>
+          </div>
+          <span class="hud-subtext" id="hud-oxygen-state">STABLE</span>
+        </div>
+
+        <!-- Suit Health -->
+        <div class="hud-card hud-health" id="hud-health-card" data-status="nominal">
+          <div class="hud-card-header">
+            <span class="hud-icon hud-icon-green" aria-hidden="true">♥</span>
+            <span class="hud-label">HEALTH</span>
+            <span class="hud-value" id="hud-health-value">100%</span>
+          </div>
+          <div class="hud-meter-track" aria-hidden="true">
+            <div class="hud-meter-fill hud-health-fill" id="hud-health-bar"></div>
+          </div>
+          <span class="hud-subtext" id="hud-health-state">SUIT NOMINAL</span>
+        </div>
+
+        <!-- Repair / Systems Status -->
+        <div class="hud-card hud-repair" id="hud-repair-card" data-status="alert">
+          <div class="hud-card-header">
+            <span class="hud-icon" aria-hidden="true">⚡</span>
+            <span class="hud-label" id="hud-repair-title">REPAIRS</span>
+          </div>
+          <div class="hud-value-row">
+            <span class="hud-value" id="hud-repair-status">LEAKS REPAIRED: 0/1</span>
+          </div>
+          <div class="hud-meter-track hud-repair-track" id="hud-repair-progress-wrap" aria-hidden="true">
+            <div class="hud-meter-fill hud-repair-fill" id="hud-repair-bar"></div>
+          </div>
+          <span class="hud-subtext" id="hud-active-leaks">ACTIVE LEAKS: 1</span>
+        </div>
+
+        <!-- Repair Tool Availability -->
+        <div class="hud-card hud-tool" id="hud-tool-card" data-equipped="false">
+          <div class="hud-card-header">
+            <span class="hud-icon" aria-hidden="true">🔧</span>
+            <span class="hud-label">REPAIR TOOL</span>
+          </div>
+          <div class="hud-value-row">
+            <span class="hud-value" id="hud-tool-status">NOT COLLECTED</span>
+          </div>
+          <span class="hud-subtext" id="hud-tool-hint">Collect at Tool Station [E]</span>
+        </div>
+
+        <!-- Score -->
+        <div class="hud-card hud-score" id="hud-score-card">
+          <div class="hud-card-header">
+            <span class="hud-icon" aria-hidden="true">★</span>
+            <span class="hud-label">SCORE</span>
+          </div>
+          <div class="hud-value-row">
+            <span class="hud-value hud-score-num" id="hud-score-value">0</span>
+          </div>
+          <span class="hud-subtext" id="hud-score-total">TOTAL: 0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button type="button" class="hud-btn" id="btn-audio-toggle" aria-pressed="true" aria-label="Toggle sound effects">
+          <span aria-hidden="true">🔊</span>
+          <span class="btn-label">Sound</span>
+        </button>
+        <button type="button" class="hud-btn" id="btn-touch-toggle" aria-pressed="false" aria-label="Toggle on-screen touch controls">
+          <span aria-hidden="true">🎮</span>
+          <span class="btn-label">Touch Pad</span>
+        </button>
+        <button type="button" class="hud-btn hud-btn-pause" id="btn-pause" disabled>
+          <span aria-hidden="true">⏸</span>
+          <span class="btn-label">Pause</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Engineering, Final Training & Moving Obstacles Telemetry Strip (Phases 3–6) -->
+    <div class="phase3-hud-strip" id="hud-phase3-bar" aria-label="Mission objectives and emergency warnings">
+      <div class="p3-counter-pill" id="hud-p3-counter">SYSTEMS RESTORED: 0/3</div>
+      <div class="p3-alert-pill p4-only-pill" id="hud-emergency-alert" data-severity="warning">EMERGENCY ALERT</div>
+      <div class="p3-alert-pill p56-only-pill" id="hud-p5-next" data-severity="ready">NEXT: Enter maintenance area</div>
+      <div class="p3-sys-pill p56-only-pill" id="hud-p5-avoided" data-state="active">
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span>Obstacles Avoided: <strong id="hud-p5-avoided-val">0/3</strong></span>
+      </div>
+      <div class="p3-sys-pill" id="hud-p3-pipe" data-state="active">
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span id="hud-p3-pipe-label">Pipe Leak: <strong id="hud-p3-pipe-val">Active</strong></span>
+      </div>
+      <div class="p3-sys-pill p346-only-pill" id="hud-p3-pressure" data-state="active">
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span id="hud-p3-pressure-label">Pressure System: <strong id="hud-p3-pressure-val">Damaged (42%)</strong></span>
+      </div>
+      <div class="p3-sys-pill p346-only-pill" id="hud-p3-electrical" data-state="active">
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span id="hud-p3-electrical-label">Electrical System: <strong id="hud-p3-electrical-val">Offline</strong></span>
+      </div>
+      <div class="p3-sys-pill p7plus-pill" id="hud-p7-cooling" data-state="active" hidden>
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span>Cooling Temp: <strong id="hud-p7-cooling-val">124°C</strong></span>
+      </div>
+      <div class="p3-sys-pill p7plus-pill" id="hud-p11-lifesup" data-state="active" hidden>
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span>Life Support: <strong id="hud-p11-lifesup-val">Critical</strong></span>
+      </div>
+      <div class="p3-sys-pill p7plus-pill" id="hud-p15-security" data-state="active" hidden>
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span>Security: <strong id="hud-p15-security-val">Lockdown</strong></span>
+      </div>
+      <div class="p3-sys-pill p7plus-pill" id="hud-p18-nav" data-state="active" hidden>
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span>Navigation: <strong id="hud-p18-nav-val">Offline</strong></span>
+      </div>
+      <div class="p3-alert-pill p7plus-pill" id="hud-p14-reactor" data-severity="warning" hidden>
+        REACTOR TIMER: <strong id="hud-p14-reactor-val">115s</strong>
+      </div>
+      <div class="p3-sys-pill p4-only-pill" id="hud-p4-switch" data-state="locked">
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span>Emergency Switch: <strong id="hud-p4-switch-val">Locked</strong></span>
+      </div>
+      <div class="p3-sys-pill p56-only-pill" id="hud-p5-exit" data-state="locked">
+        <span class="p3-dot" aria-hidden="true"></span>
+        <span>Exit Door: <strong id="hud-p5-exit-val">Locked</strong></span>
+      </div>
+    </div>
+
+    <!-- Level 2 Mission Objectives Checklist (Phases 5 & 6) -->
+    <div class="p5-objectives-strip" id="phase5-objectives-panel" aria-label="Mission objectives checklist">
+      <ul class="p5-objectives-list" id="phase5-objectives-list"></ul>
+    </div>
+
+    <!-- Main Single-Screen 2D Playfield -->
+    <main class="game-stage" id="game-stage">
+      <div class="canvas-frame">
+        <canvas
+          id="game-canvas"
+          width="960"
+          height="540"
+          tabindex="-1"
+          aria-label="Space Leak Level 1 spaceship interior"
+        ></canvas>
+
+        <!-- Main Menu Overlay -->
+        <section class="menu-overlay" id="main-menu" aria-labelledby="main-menu-title">
+          <div class="menu-card">
+            <div class="menu-top-row">
+              <div>
+                <p class="menu-eyebrow">G0161 · 2D SPACESHIP SURVIVAL (20-PHASE CAMPAIGN)</p>
+                <h1 id="main-menu-title" class="menu-title">SPACE LEAK</h1>
+              </div>
+              <div class="menu-top-actions">
+                <span class="badge badge-green" id="menu-l1-badge">LEVEL 1 TRAINING</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-open-level-select">
+                  Level Select
+                </button>
+              </div>
+            </div>
+            <p class="menu-subtitle">
+              Complete all 5 Levels (20 Phases) to restore shipwide life support and launch the final rescue!
+            </p>
+
+            <!-- Level Tabs (1..5) -->
+            <div class="menu-level-tabs" id="menu-level-tabs" role="tablist" aria-label="Campaign Levels">
+              <button type="button" class="menu-level-tab is-active" data-level-tab="1" role="tab" aria-selected="true">
+                L1 · Training (P1–4)
+              </button>
+              <button type="button" class="menu-level-tab" data-level-tab="2" role="tab" aria-selected="false">
+                L2 · Obstacles (P5–8)
+              </button>
+              <button type="button" class="menu-level-tab" data-level-tab="3" role="tab" aria-selected="false">
+                L3 · O₂ Crisis (P9–12)
+              </button>
+              <button type="button" class="menu-level-tab" data-level-tab="4" role="tab" aria-selected="false">
+                L4 · Survival (P13–16)
+              </button>
+              <button type="button" class="menu-level-tab" data-level-tab="5" role="tab" aria-selected="false">
+                L5 · Rescue (P17–20)
+              </button>
+            </div>
+
+            <div class="menu-level-panels" id="menu-level-panels">
+              <!-- Level 1 (Phases 1-4) -->
+              <div class="phase-select-grid phase-select-4 menu-level-panel is-active" data-level-panel="1">
+                <div class="mission-select-box">
+                  <div class="mission-badge-row">
+                    <span class="badge badge-cyan">PHASE 1</span>
+                    <span class="badge badge-green">EASY</span>
+                  </div>
+                  <h2 class="mission-card-title">First Leak</h2>
+                  <p class="mission-card-desc">Collect tool &amp; seal 1st hull breach.</p>
+                  <div class="menu-cta-row">
+                    <button type="button" class="btn btn-secondary" id="btn-start-level1">Play Phase 1</button>
+                  </div>
+                </div>
+
+                <div class="mission-select-box">
+                  <div class="mission-badge-row">
+                    <span class="badge badge-cyan">PHASE 2</span>
+                    <span class="badge badge-orange">3 LEAKS</span>
+                  </div>
+                  <h2 class="mission-card-title">Multiple Leaks</h2>
+                  <p class="mission-card-desc">Track 3 leaks &amp; patch every pipe.</p>
+                  <div class="menu-cta-row">
+                    <button type="button" class="btn btn-secondary" id="btn-start-phase2">Play Phase 2</button>
+                  </div>
+                </div>
+
+                <div class="mission-select-box">
+                  <div class="mission-badge-row">
+                    <span class="badge badge-cyan">PHASE 3</span>
+                    <span class="badge badge-orange">SYSTEMS</span>
+                  </div>
+                  <h2 class="mission-card-title">Adv. Challenges</h2>
+                  <p class="mission-card-desc">Pipe leak, valve &amp; wire puzzle.</p>
+                  <div class="menu-cta-row">
+                    <button type="button" class="btn btn-secondary" id="btn-start-phase3">Play Phase 3</button>
+                  </div>
+                </div>
+
+                <div class="mission-select-box">
+                  <div class="mission-badge-row">
+                    <span class="badge badge-cyan">PHASE 4</span>
+                    <span class="badge badge-orange">FINAL L1</span>
+                  </div>
+                  <h2 class="mission-card-title">Final Training</h2>
+                  <p class="mission-card-desc">2 leaks, power &amp; Emergency Switch.</p>
+                  <div class="menu-cta-row">
+                    <button type="button" class="btn btn-secondary" id="btn-start-phase4">Play Phase 4</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Level 2 (Phases 5-8) -->
+              <div class="phase-select-grid phase-select-4 menu-level-panel" data-level-panel="2">
+                <div class="mission-select-box">
+                  <div class="mission-badge-row">
+                    <span class="badge badge-cyan">PHASE 5</span>
+                    <span class="badge badge-orange">MEDIUM</span>
+                  </div>
+                  <h2 class="mission-card-title">Moving Obstacles</h2>
+                  <p class="mission-card-desc">Arm, cargo, fan &amp; 2 O₂ leaks.</p>
+                  <div class="menu-cta-row">
+                    <button type="button" class="btn btn-secondary" id="btn-start-phase5">Play Phase 5</button>
+                  </div>
+                </div>
+
+                <div class="mission-select-box">
+                  <div class="mission-badge-row">
+                    <span class="badge badge-cyan">PHASE 6</span>
+                    <span class="badge badge-orange">HARD</span>
+                  </div>
+                  <h2 class="mission-card-title">Adv. Obstacles</h2>
+                  <p class="mission-card-desc">Laser, crusher, drone &amp; 3 repairs.</p>
+                  <div class="menu-cta-row">
+                    <button type="button" class="btn btn-secondary" id="btn-start-phase6">Play Phase 6</button>
+                  </div>
+                </div>
+
+                <div class="mission-select-box is-featured">
+                  <div class="mission-badge-row">
+                    <span class="badge badge-cyan">PHASE 7</span>
+                    <span class="badge badge-orange">DANGER</span>
+                  </div>
+                  <h2 class="mission-card-title">Danger Zone</h2>
+                  <p class="mission-card-desc">Steam, electric floor, rotor &amp; cooling.</p>
+                  <div class="menu-cta-row">
+                    <button type="button" class="btn btn-primary" id="btn-start-phase7">Play Phase 7</button>
+                  </div>
+                </div>
+
+                <div class="mission-select-box">
+                  <div class="mission-badge-row">
+                    <span class="badge badge-cyan">PHASE 8</span>
+                    <span class="badge badge-orange">FINAL L2</span>
+                  </div>
+                  <h2 class="mission-card-title">L2 Final Mission</h2>
+                  <p class="mission-card-desc">All L2 hazards &amp; Emergency Panel.</p>
+                  <div class="menu-cta-row">
+                    <button type="button" class="btn btn-secondary" id="btn-start-phase8">Play Phase 8</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Level 3 (Phases 9-12) -->
+              <div class="phase-select-grid phase-select-4 menu-level-panel" data-level-panel="3" id="menu-dynamic-panel-3"></div>
+              <!-- Level 4 (Phases 13-16) -->
+              <div class="phase-select-grid phase-select-4 menu-level-panel" data-level-panel="4" id="menu-dynamic-panel-4"></div>
+              <!-- Level 5 (Phases 17-20) -->
+              <div class="phase-select-grid phase-select-4 menu-level-panel" data-level-panel="5" id="menu-dynamic-panel-5"></div>
+            </div>
+
+            <div class="roadmap-panel" aria-label="Campaign progression roadmap">
+              <h3 class="roadmap-heading">Campaign Progression (20 Phases Across 5 Levels)</h3>
+              <ul class="roadmap-list" id="menu-roadmap-list">
+                <li class="roadmap-item is-active" data-phase="1">
+                  <span class="roadmap-phase">L1</span>
+                  <span class="roadmap-name">Training P1–4</span>
+                  <span class="roadmap-tag" id="roadmap-tag-l1">Playable</span>
+                </li>
+                <li class="roadmap-item is-active" data-phase="5">
+                  <span class="roadmap-phase">P5</span>
+                  <span class="roadmap-name">Obstacles</span>
+                  <span class="roadmap-tag" id="roadmap-tag-5">Playable</span>
+                </li>
+                <li class="roadmap-item is-active" data-phase="6">
+                  <span class="roadmap-phase">P6</span>
+                  <span class="roadmap-name">Adv. Obstacles</span>
+                  <span class="roadmap-tag" id="roadmap-tag-6">Playable</span>
+                </li>
+                <li class="roadmap-item is-active" data-phase="7">
+                  <span class="roadmap-phase">P7–8</span>
+                  <span class="roadmap-name">Danger Zone</span>
+                  <span class="roadmap-tag" id="roadmap-tag-7">Playable</span>
+                </li>
+                <li class="roadmap-item" data-phase="9">
+                  <span class="roadmap-phase">L3</span>
+                  <span class="roadmap-name">O₂ Crisis P9–12</span>
+                  <span class="roadmap-tag" id="roadmap-tag-l3">Locked</span>
+                </li>
+                <li class="roadmap-item" data-phase="13">
+                  <span class="roadmap-phase">L4</span>
+                  <span class="roadmap-name">Survival P13–16</span>
+                  <span class="roadmap-tag" id="roadmap-tag-l4">Locked</span>
+                </li>
+                <li class="roadmap-item" data-phase="17">
+                  <span class="roadmap-phase">L5</span>
+                  <span class="roadmap-name">Rescue P17–20</span>
+                  <span class="roadmap-tag" id="roadmap-tag-l5">Locked</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="controls-strip">
+              <span><strong>Move:</strong> WASD / Arrow Keys</span>
+              <span><strong>Interact / Tool:</strong> E</span>
+              <span><strong>Repair / Valve / Switch:</strong> Spacebar</span>
+              <span><strong>Pause:</strong> Esc / P</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Mobile / Touch On-Screen Controls -->
+      <section class="mobile-controls" id="mobile-controls" aria-label="Mobile touch controls">
+        <div class="dpad" role="group" aria-label="Directional movement pad">
+          <button type="button" class="touch-btn dpad-up" data-dir="up" aria-label="Move up">▲</button>
+          <button type="button" class="touch-btn dpad-left" data-dir="left" aria-label="Move left">◀</button>
+          <span class="dpad-center" aria-hidden="true"></span>
+          <button type="button" class="touch-btn dpad-right" data-dir="right" aria-label="Move right">▶</button>
+          <button type="button" class="touch-btn dpad-down" data-dir="down" aria-label="Move down">▼</button>
+        </div>
+
+        <div class="touch-actions" role="group" aria-label="Action buttons">
+          <button type="button" class="touch-btn action-btn action-interact" id="btn-touch-interact">
+            <span class="action-title">INTERACT</span>
+            <span class="action-key">SPACE</span>
+          </button>
+          <button type="button" class="touch-btn action-btn action-repair" id="btn-touch-repair">
+            <span class="action-title">REPAIR / TOOL</span>
+            <span class="action-key">E</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Screen Reader Live Regions -->
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+  <div id="sr-alert" class="visually-hidden" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- Dynamic Level Introduction & Tutorial Modal -->
+  <dialog id="intro-dialog" class="game-dialog" aria-labelledby="intro-title">
+    <div class="dialog-surface">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow" id="intro-eyebrow">LEVEL 1 – FIRST LEAK · DIFFICULTY: EASY</p>
+          <h1 id="intro-title" class="dialog-title">FIRST LEAK</h1>
+        </div>
+        <button type="button" class="dialog-close-btn" id="btn-intro-close" aria-label="Close instructions and start mission">✕</button>
+      </div>
+
+      <p class="dialog-brief" id="intro-brief"></p>
+
+      <div class="tutorial-box">
+        <h2 class="tutorial-heading">Training Checklist</h2>
+        <ol class="tutorial-steps" id="intro-steps"></ol>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-start-mission" autofocus>
+          Start Mission
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Electrical Panel Wire Connection Puzzle Modal -->
+  <dialog id="electrical-puzzle-dialog" class="game-dialog" aria-labelledby="puzzle-title">
+    <div class="dialog-surface">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow">ENGINEERING PANEL · CIRCUIT RESTORATION</p>
+          <h1 id="puzzle-title" class="dialog-title">ELECTRICAL CONTROL PANEL</h1>
+        </div>
+        <button type="button" class="dialog-close-btn" id="btn-puzzle-close" aria-label="Cancel electrical repair">✕</button>
+      </div>
+
+      <p class="dialog-brief">
+        Select a glowing power terminal on the left, then click the matching labeled receiver on the right to reconnect all three circuits.
+      </p>
+
+      <div class="puzzle-board">
+        <div class="puzzle-col" role="group" aria-label="Power source terminals">
+          <button type="button" class="puzzle-node puzzle-node-left wire-cyan" data-wire="cyan">
+            <span class="wire-swatch">⚡</span>
+            <span>O₂ RELAY</span>
+          </button>
+          <button type="button" class="puzzle-node puzzle-node-left wire-orange" data-wire="orange">
+            <span class="wire-swatch">◉</span>
+            <span>PRESSURE</span>
+          </button>
+          <button type="button" class="puzzle-node puzzle-node-left wire-green" data-wire="green">
+            <span class="wire-swatch">◈</span>
+            <span>CORE GRID</span>
+          </button>
+        </div>
+
+        <svg id="puzzle-wires-svg" class="puzzle-wire-svg" viewBox="0 0 180 180" aria-hidden="true"></svg>
+
+        <div class="puzzle-col" role="group" aria-label="Receiver terminals">
+          <button type="button" class="puzzle-node puzzle-node-right wire-orange" data-wire="orange">
+            <span>PRESSURE</span>
+            <span class="wire-swatch">◉</span>
+          </button>
+          <button type="button" class="puzzle-node puzzle-node-right wire-green" data-wire="green">
+            <span>CORE GRID</span>
+            <span class="wire-swatch">◈</span>
+          </button>
+          <button type="button" class="puzzle-node puzzle-node-right wire-cyan" data-wire="cyan">
+            <span>O₂ RELAY</span>
+            <span class="wire-swatch">⚡</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="puzzle-feedback" id="puzzle-feedback" data-tone="neutral" aria-live="polite">
+        Select a power source on the left, then click its matching receiver (0/3 connected).
+      </p>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" id="btn-puzzle-reset">Reset Wires</button>
+        <button type="button" class="btn btn-ghost" id="btn-puzzle-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Engineering Terminal Modal (Cooling Temp, Security Access, Calibration, Final Rescue) -->
+  <dialog id="engineering-puzzle-dialog" class="game-dialog" aria-labelledby="eng-title">
+    <div class="dialog-surface dialog-surface-sm">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow" id="eng-eyebrow">ENGINEERING CONSOLE</p>
+          <h1 id="eng-title" class="dialog-title">SYSTEM CONTROL</h1>
+        </div>
+        <button type="button" class="dialog-close-btn" id="btn-eng-close" aria-label="Close console">✕</button>
+      </div>
+      <p class="dialog-brief" id="eng-brief"></p>
+      <div id="eng-body"></div>
+      <p class="puzzle-feedback" id="eng-feedback" data-tone="info" aria-live="polite"></p>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" id="btn-eng-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Final Victory Modal (Phase 20 Game Completion) -->
+  <dialog id="victory-dialog" class="game-dialog" closedby="none" aria-labelledby="victory-title">
+    <div class="dialog-surface">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow status-green">CONGRATULATIONS!</p>
+          <h1 id="victory-title" class="dialog-title">YOU SAVED THE SPACESHIP!</h1>
+        </div>
+      </div>
+      <p class="dialog-brief" id="victory-subtitle">G0161 – SPACE LEAK COMPLETED</p>
+      <dl class="stats-grid">
+        <div class="stat-item">
+          <dt>Total score</dt>
+          <dd id="win-score" class="status-green">0</dd>
+        </div>
+        <div class="stat-item">
+          <dt>Phases completed</dt>
+          <dd id="win-phases" class="status-green">20/20</dd>
+        </div>
+        <div class="stat-item">
+          <dt>Repairs completed</dt>
+          <dd id="win-repairs">0</dd>
+        </div>
+        <div class="stat-item">
+          <dt>Obstacles avoided</dt>
+          <dd id="win-avoided">0</dd>
+        </div>
+        <div class="stat-item">
+          <dt>Final O₂ / Health</dt>
+          <dd id="win-survival" class="status-green">100% / 100%</dd>
+        </div>
+        <div class="stat-item">
+          <dt>Total completion time</dt>
+          <dd id="win-time">00:00</dd>
+        </div>
+      </dl>
+      <div class="dialog-footer dialog-footer-wrap">
+        <button type="button" class="btn btn-primary" id="btn-win-restart" autofocus>Restart Game</button>
+        <button type="button" class="btn btn-secondary" id="btn-win-levels">View Completed Levels</button>
+        <button type="button" class="btn btn-ghost" id="btn-win-menu">Main Menu</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Level Select & Progression Modal -->
+  <dialog id="level-select-dialog" class="game-dialog" aria-labelledby="level-select-title">
+    <div class="dialog-surface">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow">G0161: SPACE LEAK · SAVED PROGRESS</p>
+          <h1 id="level-select-title" class="dialog-title">LEVEL SELECT (PHASES 1–20)</h1>
+        </div>
+        <button type="button" class="dialog-close-btn" id="btn-level-select-close" aria-label="Close level select">✕</button>
+      </div>
+
+      <p class="dialog-brief" id="level-select-summary">
+        Choose any unlocked phase across Levels 1–5. Your best scores and completions are saved automatically.
+      </p>
+
+      <div class="level-select-list level-select-scroll" id="level-select-list"></div>
+
+      <div class="dialog-footer dialog-footer-wrap">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-unlock-all-preview">Unlock All Phases (Preview)</button>
+        <button type="button" class="btn btn-ghost" id="btn-level-select-back">Back</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Pause Modal -->
+  <dialog id="pause-dialog" class="game-dialog" aria-labelledby="pause-title">
+    <div class="dialog-surface dialog-surface-sm">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow" id="pause-eyebrow">LEVEL 1 · PHASE 1</p>
+          <h1 id="pause-title" class="dialog-title">MISSION PAUSED</h1>
+        </div>
+        <button type="button" class="dialog-close-btn" id="btn-pause-close" aria-label="Resume mission">✕</button>
+      </div>
+      <p class="dialog-brief">
+        Life support systems are standing by. Resume when ready to continue repairing the spaceship.
+      </p>
+      <div class="dialog-stack-actions">
+        <button type="button" class="btn btn-primary" id="btn-resume-mission" autofocus>Resume Mission</button>
+        <button type="button" class="btn btn-secondary" id="btn-pause-restart">Restart Phase</button>
+        <button type="button" class="btn btn-ghost" id="btn-pause-menu">Main Menu</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dynamic Phase / Level Completion Modal -->
+  <dialog id="complete-dialog" class="game-dialog" closedby="none" aria-labelledby="complete-title">
+    <div class="dialog-surface">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow status-green" id="complete-eyebrow">HULL BREACH SUCCESSFULLY PATCHED!</p>
+          <h1 id="complete-title" class="dialog-title">MISSION COMPLETED!</h1>
+        </div>
+      </div>
+
+      <p class="dialog-brief" id="complete-brief"></p>
+
+      <dl class="stats-grid">
+        <div class="stat-item">
+          <dt>Level</dt>
+          <dd id="stat-level">1</dd>
+        </div>
+        <div class="stat-item">
+          <dt>Phase</dt>
+          <dd id="stat-phase">1</dd>
+        </div>
+        <div class="stat-item phase123-stat">
+          <dt id="stat-total-label">Total leaks</dt>
+          <dd id="stat-total-leaks">1</dd>
+        </div>
+        <div class="stat-item">
+          <dt id="stat-repaired-label">Leaks repaired</dt>
+          <dd id="stat-leaks">1/1</dd>
+        </div>
+        <div class="stat-item phase3-stat">
+          <dt>Pipe repairs</dt>
+          <dd id="stat-pipe" class="status-green">Completed</dd>
+        </div>
+        <div class="stat-item phase34-stat">
+          <dt id="stat-valve-label">Pressure system</dt>
+          <dd id="stat-valve" class="status-green">Restored</dd>
+        </div>
+        <div class="stat-item phase34-stat">
+          <dt id="stat-panel-label">Electrical system</dt>
+          <dd id="stat-panel" class="status-green">Online</dd>
+        </div>
+        <div class="stat-item phase4-stat">
+          <dt>Emergency switch</dt>
+          <dd id="stat-switch" class="status-green">Activated</dd>
+        </div>
+        <div class="stat-item phase56-stat">
+          <dt id="stat-health-label">Player health</dt>
+          <dd id="stat-health" class="status-green">100%</dd>
+        </div>
+        <div class="stat-item phase56-stat">
+          <dt>Obstacles avoided</dt>
+          <dd id="stat-avoided" class="status-green">3/3</dd>
+        </div>
+        <div class="stat-item">
+          <dt>Oxygen remaining</dt>
+          <dd id="stat-oxygen">100%</dd>
+        </div>
+        <div class="stat-item">
+          <dt id="stat-score-label">Score earned</dt>
+          <dd id="stat-score">0</dd>
+        </div>
+        <div class="stat-item stat-item-wide">
+          <dt id="stat-status-label">Mission status</dt>
+          <dd id="stat-status" class="status-green">Completed</dd>
+        </div>
+      </dl>
+
+      <div class="dialog-footer dialog-footer-wrap">
+        <button type="button" class="btn btn-primary" id="btn-continue-phase" autofocus>
+          Continue to Next Phase
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-complete-restart">
+          Restart Phase
+        </button>
+        <button type="button" class="btn btn-secondary phase456-only-btn" id="btn-complete-level-select">
+          Level Select
+        </button>
+        <button type="button" class="btn btn-ghost" id="btn-complete-menu">
+          Main Menu
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Mission Failed Modal (Health or Oxygen Depleted) -->
+  <dialog id="failed-dialog" class="game-dialog" closedby="none" aria-labelledby="failed-title">
+    <div class="dialog-surface dialog-surface-sm">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow" id="failed-eyebrow">HAZARD ALERT · LIFE SUPPORT CRITICAL</p>
+          <h1 id="failed-title" class="dialog-title">MISSION FAILED</h1>
+        </div>
+      </div>
+
+      <p class="dialog-brief" id="failed-brief">
+        Your astronaut suit took too much damage in the maintenance sector. Take your time around the moving hazards and try again!
+      </p>
+
+      <dl class="stats-grid">
+        <div class="stat-item">
+          <dt>Leaks repaired</dt>
+          <dd id="failed-leaks">0/2</dd>
+        </div>
+        <div class="stat-item">
+          <dt>Obstacles avoided</dt>
+          <dd id="failed-avoided">0/3</dd>
+        </div>
+        <div class="stat-item stat-item-wide">
+          <dt>Cause</dt>
+          <dd id="failed-reason">Suit Integrity Lost</dd>
+        </div>
+      </dl>
+
+      <div class="dialog-stack-actions">
+        <button type="button" class="btn btn-primary" id="btn-failed-retry" autofocus>Retry Phase</button>
+        <button type="button" class="btn btn-ghost" id="btn-failed-menu">Main Menu</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Level 2 Unlock / Future Campaign Progression Modal -->
+  <dialog id="next-phase-dialog" class="game-dialog" aria-labelledby="next-phase-title">
+    <div class="dialog-surface dialog-surface-sm">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow">G0161: SPACE LEAK · LEVEL 1 COMPLETED</p>
+          <h1 id="next-phase-title" class="dialog-title">LEVEL 2 UNLOCKED!</h1>
+        </div>
+        <button type="button" class="dialog-close-btn" id="btn-next-close" aria-label="Close">✕</button>
+      </div>
+      <p class="dialog-brief" id="next-phase-brief">
+        Level 1 is complete and Level 2: Moving Obstacles is now unlocked in your progression save. Future levels will add moving hazards and tighter oxygen management.
+      </p>
+      <div class="dialog-stack-actions">
+        <button type="button" class="btn btn-primary" id="btn-next-level-select" autofocus>Open Level Select</button>
+        <button type="button" class="btn btn-secondary" id="btn-next-replay">Replay Phase 4</button>
+        <button type="button" class="btn btn-ghost" id="btn-next-menu">Main Menu</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
